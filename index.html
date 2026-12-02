@@ -1,9 +1,8 @@
-
 <!DOCTYPE html>
 <html lang="bn">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1">
 <title>VideoHub</title>
 <style>
 *{box-sizing:border-box}
@@ -12,12 +11,15 @@ header{background:#191a20;padding:16px;display:flex;justify-content:space-betwee
 .logo{font-size:25px;font-weight:bold;color:#ff4747}
 input{padding:11px;border-radius:8px;border:0;max-width:100%}
 h2{margin:22px 15px}
-.videos{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:18px;padding:15px}
+.categories{display:flex;gap:9px;overflow-x:auto;padding:12px 15px}
+.categories button{white-space:nowrap;background:#292a32}
+.categories button.active{background:#ff4747}
+.videos{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:18px;padding:15px}
 .card{background:#202127;border-radius:12px;overflow:hidden}
 video{width:100%;display:block;background:#000;aspect-ratio:16/9}
 .info{padding:13px}
-.info p{color:#aaa}
-button{background:#ff4747;color:white;border:0;padding:10px 15px;border-radius:7px}
+.info p{color:#aaa;font-size:14px}
+button{background:#ff4747;color:white;border:0;padding:10px 15px;border-radius:7px;cursor:pointer}
 .player{padding:15px}
 .player video{max-height:65vh}
 .hidden{display:none}
@@ -27,8 +29,16 @@ button{background:#ff4747;color:white;border:0;padding:10px 15px;border-radius:7
 
 <header>
 <div class="logo">▶ VideoHub</div>
-<input id="search" placeholder="ভিডিও খুঁজুন..." oninput="searchVideos()">
+<input id="search" placeholder="ভিডিও খুঁজুন..." oninput="filterVideos()">
 </header>
+
+<h2>Video Categories</h2>
+<div class="categories">
+<button class="active" onclick="setCategory('all',this)">All</button>
+<button onclick="setCategory('entertainment',this)">Entertainment</button>
+<button onclick="setCategory('education',this)">Education</button>
+<button onclick="setCategory('technology',this)">Technology</button>
+</div>
 
 <h2>Latest Videos</h2>
 
@@ -39,28 +49,71 @@ button{background:#ff4747;color:white;border:0;padding:10px 15px;border-radius:7
 </div>
 
 <main class="videos" id="videos">
-<div class="card">
-<video controls preload="metadata"
-poster="https://interactive-examples.mdn.mozilla.net/media/examples/flower.jpg">
+
+<div class="card" data-category="entertainment">
+<video controls preload="metadata">
 <source src="https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4" type="video/mp4">
 </video>
 <div class="info">
-<strong>Sample Nature Video</strong>
-<p>VideoHub Demo Video</p>
-<button onclick="playVideo()">Watch Video</button>
+<strong>Nature Video</strong>
+<p>Entertainment</p>
+<button onclick="playVideo(this)">Watch Video</button>
 </div>
 </div>
+
+<div class="card" data-category="education">
+<video controls preload="metadata">
+<source src="https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4" type="video/mp4">
+</video>
+<div class="info">
+<strong>Learning Video</strong>
+<p>Education</p>
+<button onclick="playVideo(this)">Watch Video</button>
+</div>
+</div>
+
+<div class="card" data-category="technology">
+<video controls preload="metadata">
+<source src="https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4" type="video/mp4">
+</video>
+<div class="info">
+<strong>Technology Video</strong>
+<p>Technology</p>
+<button onclick="playVideo(this)">Watch Video</button>
+</div>
+</div>
+
 </main>
 
 <script>
-const videoUrl =
-"https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4";
+let selectedCategory="all";
 
-function playVideo(){
+function setCategory(category,button){
+selectedCategory=category;
+document.querySelectorAll(".categories button")
+.forEach(b=>b.classList.remove("active"));
+button.classList.add("active");
+filterVideos();
+}
+
+function filterVideos(){
+const q=document.getElementById("search").value.toLowerCase();
+document.querySelectorAll(".card").forEach(card=>{
+const matchesCategory=selectedCategory==="all" ||
+card.dataset.category===selectedCategory;
+const matchesSearch=card.innerText.toLowerCase().includes(q);
+card.style.display=matchesCategory && matchesSearch?"":"none";
+});
+}
+
+function playVideo(button){
+const card=button.closest(".card");
+const source=card.querySelector("video source").src;
 const player=document.getElementById("player");
 const video=document.getElementById("mainVideo");
-document.getElementById("playingTitle").textContent="Sample Nature Video";
-video.src=videoUrl;
+document.getElementById("playingTitle").textContent=
+card.querySelector("strong").textContent;
+video.src=source;
 player.classList.remove("hidden");
 video.play();
 player.scrollIntoView({behavior:"smooth"});
@@ -72,13 +125,6 @@ video.pause();
 video.removeAttribute("src");
 video.load();
 document.getElementById("player").classList.add("hidden");
-}
-
-function searchVideos(){
-const q=document.getElementById("search").value.toLowerCase();
-document.querySelectorAll(".card").forEach(card=>{
-card.style.display=card.innerText.toLowerCase().includes(q)?"":"none";
-});
 }
 </script>
 
