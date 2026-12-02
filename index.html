@@ -1,127 +1,371 @@
+
 <!DOCTYPE html>
 <html lang="bn">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>VideoHub</title>
+
 <style>
 *{box-sizing:border-box}
-body{margin:0;background:#101114;color:white;font-family:Arial}
-header{background:#191a20;padding:16px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
-.logo{font-size:25px;font-weight:bold;color:#ff4747}
-input{padding:11px;border-radius:8px;border:0;max-width:100%}
+
+body{
+  margin:0;
+  background:#101114;
+  color:white;
+  font-family:Arial,sans-serif;
+}
+
+header{
+  background:#191a20;
+  padding:16px;
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  gap:12px;
+  flex-wrap:wrap;
+}
+
+.logo{
+  font-size:25px;
+  font-weight:bold;
+  color:#ff4747;
+}
+
+input{
+  padding:11px;
+  border-radius:8px;
+  border:0;
+  max-width:100%;
+}
+
 h2{margin:22px 15px}
-.categories{display:flex;gap:9px;overflow-x:auto;padding:12px 15px}
-.categories button{white-space:nowrap;background:#292a32}
-.categories button.active{background:#ff4747}
-.videos{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:18px;padding:15px}
-.card{background:#202127;border-radius:12px;overflow:hidden}
-video{width:100%;display:block;background:#000;aspect-ratio:16/9}
+
+.categories{
+  display:flex;
+  gap:9px;
+  overflow-x:auto;
+  padding:12px 15px;
+}
+
+.categories button{
+  white-space:nowrap;
+  background:#292a32;
+}
+
+.categories button.active{
+  background:#ff4747;
+}
+
+.videos{
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(230px,1fr));
+  gap:18px;
+  padding:15px;
+}
+
+.card{
+  background:#202127;
+  border-radius:12px;
+  overflow:hidden;
+}
+
+.thumbnail{
+  width:100%;
+  display:block;
+  background:#000;
+  aspect-ratio:16/9;
+  object-fit:cover;
+}
+
 .info{padding:13px}
-.info p{color:#aaa;font-size:14px}
-button{background:#ff4747;color:white;border:0;padding:10px 15px;border-radius:7px;cursor:pointer}
+
+.info p{
+  color:#aaa;
+  font-size:14px;
+}
+
+button{
+  background:#ff4747;
+  color:white;
+  border:0;
+  padding:10px 15px;
+  border-radius:7px;
+  cursor:pointer;
+}
+
 .player{padding:15px}
-.player video{max-height:65vh}
+
+.player video{
+  width:100%;
+  max-height:65vh;
+  background:#000;
+}
+
 .hidden{display:none}
+
+.message{
+  padding:20px;
+  color:#aaa;
+  text-align:center;
+}
 </style>
 </head>
+
 <body>
+
 <header>
-<div class="logo">▶ VideoHub</div>
-<input id="search" placeholder="ভিডিও খুঁজুন..." oninput="filterVideos()">
+  <div class="logo">▶ VideoHub</div>
+  <input
+    id="search"
+    placeholder="ভিডিও খুঁজুন..."
+    oninput="filterVideos()"
+  >
 </header>
 
 <h2>Video Categories</h2>
+
 <div class="categories">
-<button class="active" onclick="setCategory('all',this)">All</button>
-<button onclick="setCategory('entertainment',this)">Entertainment</button>
-<button onclick="setCategory('education',this)">Education</button>
-<button onclick="setCategory('technology',this)">Technology</button>
+  <button class="active" onclick="setCategory('all',this)">All</button>
+  <button onclick="setCategory('entertainment',this)">Entertainment</button>
+  <button onclick="setCategory('education',this)">Education</button>
+  <button onclick="setCategory('technology',this)">Technology</button>
 </div>
 
 <h2>Latest Videos</h2>
+
 <div class="player hidden" id="player">
-<h2 id="playingTitle">Video Player</h2>
-<video id="mainVideo" controls playsinline></video>
-<button onclick="closePlayer()">Close Video</button>
+  <h2 id="playingTitle">Video Player</h2>
+
+  <video id="mainVideo" controls playsinline></video>
+
+  <button onclick="closePlayer()">Close Video</button>
 </div>
 
-<main class="videos">
-<div class="card" data-category="entertainment">
-<video controls preload="metadata">
-<source src="https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4" type="video/mp4">
-</video>
-<div class="info">
-<strong>Nature Video</strong>
-<p>Entertainment</p>
-<button onclick="playVideo(this)">Watch Video</button>
-</div>
-</div>
-
-<div class="card" data-category="education">
-<video controls preload="metadata">
-<source src="https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4" type="video/mp4">
-</video>
-<div class="info">
-<strong>Learning Video</strong>
-<p>Education</p>
-<button onclick="playVideo(this)">Watch Video</button>
-</div>
-</div>
-
-<div class="card" data-category="technology">
-<video controls preload="metadata">
-<source src="https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4" type="video/mp4">
-</video>
-<div class="info">
-<strong>Technology Video</strong>
-<p>Technology</p>
-<button onclick="playVideo(this)">Watch Video</button>
-</div>
-</div>
+<main class="videos" id="videoContainer">
+  <p class="message">ভিডিও লোড হচ্ছে...</p>
 </main>
 
+<!-- Supabase Library -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
 <script>
-let selectedCategory="all";
+
+// Supabase Configuration
+
+const SUPABASE_URL =
+"https://hheovsyckzuazbfpfvjo.supabase.co";
+
+const SUPABASE_KEY =
+"sb_publishable_ciK_SmShwkmBPlSlSw_ecA_BLHI7T5J";
+
+const db = window.supabase.createClient(
+  SUPABASE_URL,
+  SUPABASE_KEY
+);
+
+// Selected Category
+
+let selectedCategory = "all";
+
+// Load Videos From Database
+
+async function loadVideos(){
+
+  const container = document.getElementById("videoContainer");
+
+  container.innerHTML =
+  '<p class="message">ভিডিও লোড হচ্ছে...</p>';
+
+  const {data,error} = await db
+    .from("videos")
+    .select("*")
+    .eq("is_active",true)
+    .order("created_at",{ascending:false});
+
+  if(error){
+
+    console.error("Supabase Error:",error);
+
+    container.innerHTML =
+    '<p class="message">ভিডিও লোড করা যায়নি। আবার চেষ্টা করুন।</p>';
+
+    return;
+  }
+
+  container.innerHTML = "";
+
+  if(!data || data.length === 0){
+
+    container.innerHTML =
+    '<p class="message">এখনো কোনো ভিডিও যোগ করা হয়নি।</p>';
+
+    return;
+  }
+
+  data.forEach(item => {
+
+    const card = document.createElement("div");
+
+    card.className = "card";
+
+    card.dataset.category =
+    (item.category || "").toLowerCase();
+
+    card.dataset.videoUrl = item.video_url || "";
+
+    card.dataset.adUrl = item.ad_url || "";
+
+    // Thumbnail
+
+    const thumbnail = document.createElement("img");
+
+    thumbnail.className = "thumbnail";
+
+    thumbnail.src = item.thumbnail_url || "";
+
+    thumbnail.alt = item.title || "Video Thumbnail";
+
+    // Video Information
+
+    const info = document.createElement("div");
+
+    info.className = "info";
+
+    const title = document.createElement("strong");
+
+    title.textContent = item.title || "Untitled Video";
+
+    const description = document.createElement("p");
+
+    description.textContent =
+    item.description || item.category || "";
+
+    // Watch Button
+
+    const button = document.createElement("button");
+
+    button.textContent = "Watch Video";
+
+    button.onclick = function(){
+
+      playVideo(this);
+
+    };
+
+    info.append(title,description,button);
+
+    card.append(thumbnail,info);
+
+    container.appendChild(card);
+
+  });
+
+  filterVideos();
+
+}
+
+// Category Filter
 
 function setCategory(category,button){
-selectedCategory=category;
-document.querySelectorAll(".categories button")
-.forEach(b=>b.classList.remove("active"));
-button.classList.add("active");
-filterVideos();
+
+  selectedCategory = category;
+
+  document.querySelectorAll(".categories button")
+  .forEach(b => b.classList.remove("active"));
+
+  button.classList.add("active");
+
+  filterVideos();
+
 }
+
+// Search Videos
 
 function filterVideos(){
-const q=document.getElementById("search").value.toLowerCase();
-document.querySelectorAll(".card").forEach(card=>{
-const category=selectedCategory==="all"||
-card.dataset.category===selectedCategory;
-const search=card.innerText.toLowerCase().includes(q);
-card.style.display=category&&search?"":"none";
-});
+
+  const searchInput =
+  document.getElementById("search");
+
+  const q = searchInput.value.toLowerCase();
+
+  document.querySelectorAll(".card").forEach(card => {
+
+    const category =
+    selectedCategory === "all" ||
+    card.dataset.category === selectedCategory;
+
+    const search =
+    card.innerText.toLowerCase().includes(q);
+
+    card.style.display =
+    category && search ? "" : "none";
+
+  });
+
 }
+
+// Play Video
 
 function playVideo(button){
-const card=button.closest(".card");
-const source=card.querySelector("video source").src;
-const player=document.getElementById("player");
-const video=document.getElementById("mainVideo");
-document.getElementById("playingTitle").textContent=
-card.querySelector("strong").textContent;
-video.src=source;
-player.classList.remove("hidden");
-video.play();
-player.scrollIntoView({behavior:"smooth"});
+
+  const card = button.closest(".card");
+
+  const source = card.dataset.videoUrl;
+
+  if(!source){
+
+    alert("ভিডিও লিংক পাওয়া যায়নি।");
+
+    return;
+  }
+
+  const player = document.getElementById("player");
+
+  const video = document.getElementById("mainVideo");
+
+  const title = card.querySelector("strong").textContent;
+
+  document.getElementById("playingTitle").textContent = title;
+
+  video.pause();
+
+  video.src = source;
+
+  player.classList.remove("hidden");
+
+  video.load();
+
+  video.play().catch(error => {
+    console.log("Video playback:",error);
+  });
+
+  player.scrollIntoView({behavior:"smooth"});
+
 }
 
+// Close Video Player
+
 function closePlayer(){
-const video=document.getElementById("mainVideo");
-video.pause();
-video.removeAttribute("src");
-video.load();
-document.getElementById("player").classList.add("hidden");
+
+  const video = document.getElementById("mainVideo");
+
+  video.pause();
+
+  video.removeAttribute("src");
+
+  video.load();
+
+  document.getElementById("player")
+  .classList.add("hidden");
+
 }
+
+// Start Website
+
+loadVideos();
+
 </script>
+
 </body>
 </html>
