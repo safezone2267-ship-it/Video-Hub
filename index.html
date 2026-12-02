@@ -26,7 +26,6 @@ button{background:#ff4747;color:white;border:0;padding:10px 15px;border-radius:7
 </style>
 </head>
 <body>
-
 <header>
 <div class="logo">▶ VideoHub</div>
 <input id="search" placeholder="ভিডিও খুঁজুন..." oninput="filterVideos()">
@@ -41,15 +40,13 @@ button{background:#ff4747;color:white;border:0;padding:10px 15px;border-radius:7
 </div>
 
 <h2>Latest Videos</h2>
-
 <div class="player hidden" id="player">
 <h2 id="playingTitle">Video Player</h2>
 <video id="mainVideo" controls playsinline></video>
 <button onclick="closePlayer()">Close Video</button>
 </div>
 
-<main class="videos" id="videos">
-
+<main class="videos">
 <div class="card" data-category="entertainment">
 <video controls preload="metadata">
 <source src="https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4" type="video/mp4">
@@ -82,7 +79,6 @@ button{background:#ff4747;color:white;border:0;padding:10px 15px;border-radius:7
 <button onclick="playVideo(this)">Watch Video</button>
 </div>
 </div>
-
 </main>
 
 <script>
@@ -99,10 +95,10 @@ filterVideos();
 function filterVideos(){
 const q=document.getElementById("search").value.toLowerCase();
 document.querySelectorAll(".card").forEach(card=>{
-const matchesCategory=selectedCategory==="all" ||
+const category=selectedCategory==="all"||
 card.dataset.category===selectedCategory;
-const matchesSearch=card.innerText.toLowerCase().includes(q);
-card.style.display=matchesCategory && matchesSearch?"":"none";
+const search=card.innerText.toLowerCase().includes(q);
+card.style.display=category&&search?"":"none";
 });
 }
 
@@ -127,6 +123,5 @@ video.load();
 document.getElementById("player").classList.add("hidden");
 }
 </script>
-
 </body>
 </html>
