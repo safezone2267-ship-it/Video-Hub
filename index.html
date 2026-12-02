@@ -1,0 +1,100 @@
+
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>VideoHub - Watch Videos</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: #101114;
+      color: white;
+      font-family: Arial, sans-serif;
+    }
+    header {
+      background: #191a20;
+      padding: 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    .logo { font-size: 25px; font-weight: bold; color: #ff4747; }
+    .search {
+      padding: 11px;
+      border-radius: 8px;
+      border: 0;
+      width: 220px;
+      max-width: 100%;
+    }
+    h2 { margin: 22px 15px; }
+    .videos {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+      gap: 18px;
+      padding: 15px;
+    }
+    .video {
+      background: #202127;
+      border-radius: 12px;
+      overflow: hidden;
+    }
+    .thumbnail {
+      background: #343640;
+      aspect-ratio: 16 / 9;
+      display: grid;
+      place-items: center;
+      font-size: 45px;
+    }
+    .info { padding: 13px; }
+    .info p { color: #aaa; font-size: 14px; }
+    button {
+      background: #ff4747;
+      color: white;
+      border: 0;
+      padding: 10px 16px;
+      border-radius: 7px;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="logo">▶ VideoHub</div>
+    <input class="search" id="search"
+      placeholder="ভিডিও খুঁজুন..."
+      oninput="searchVideos()">
+  </header>
+
+  <h2>Latest Videos</h2>
+
+  <main class="videos" id="videos">
+    <div class="video">
+      <div class="thumbnail">▶</div>
+      <div class="info">
+        <strong>Welcome to VideoHub</strong>
+        <p>আমাদের ভিডিও প্ল্যাটফর্মে স্বাগতম!</p>
+        <button onclick="alert('ভিডিও শিগগিরই যুক্ত হবে!')">
+          Watch Now
+        </button>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    function searchVideos() {
+      const query = document.getElementById("search")
+        .value.toLowerCase();
+
+      document.querySelectorAll(".video").forEach(video => {
+        video.style.display =
+          video.innerText.toLowerCase().includes(query)
+          ? "" : "none";
+      });
+    }
+  </script>
+</body>
+</html>
