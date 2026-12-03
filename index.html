@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <!-- VideoHub Website -->
 <html lang="bn">
@@ -173,8 +174,6 @@ header{padding:14px 4%}
 <script>
 const SUPABASE_URL = "https://hheovsyckzuazbfpfvjo.supabase.co";
 const SUPABASE_KEY = "sb_publishable_ciK_SmShwkmBPlSlSw_ecA_BLHI7T5J";
-
-// তোমার Supabase Storage Bucket-এর নাম
 const THUMBNAIL_BUCKET = "Thumbnails";
 
 const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
@@ -183,6 +182,9 @@ let videos = [];
 let adminVideos = [];
 let currentCategory = "All";
 let isAdmin = false;
+
+// Admin URL mode: ?admin=1
+const adminMode = new URLSearchParams(window.location.search).get("admin") === "1";
 
 function closeModal(id){
   document.getElementById(id).style.display = "none";
@@ -207,49 +209,32 @@ function safeImage(url){
   return url || "https://placehold.co/600x350/20202b/ffffff?text=VideoHub";
 }
 
-
-// ======================================
 // AUTOMATIC VIDEO THUMBNAIL GENERATOR
-// ======================================
-
 function generateThumbnailFromUrl(url){
-
   return new Promise((resolve,reject)=>{
-
     const video = document.createElement("video");
-
     let finished = false;
     let timeout;
 
     function cleanup(){
-
       clearTimeout(timeout);
-
       video.onloadedmetadata = null;
       video.onseeked = null;
       video.onerror = null;
-
       video.pause();
       video.removeAttribute("src");
       video.load();
-
     }
 
     function fail(message){
-
       if(finished) return;
-
       finished = true;
       cleanup();
-
       reject(new Error(message));
-
     }
 
     timeout = setTimeout(()=>{
-
       fail("ভিডিও লোড হতে বেশি সময় লাগছে। MP4 লিংক পরীক্ষা করো।");
-
     },30000);
 
     video.crossOrigin = "anonymous";
@@ -258,114 +243,60 @@ function generateThumbnailFromUrl(url){
     video.playsInline = true;
 
     video.onerror = ()=>{
-
       fail("ভিডিও লোড করা যায়নি। সরাসরি MP4 URL এবং CORS পরীক্ষা করো।");
-
     };
 
     video.onloadedmetadata = ()=>{
-
       if(!isFinite(video.duration) || video.duration <= 0){
-
         fail("ভিডিওর Duration পাওয়া যায়নি।");
-
         return;
-
       }
-
-      const captureTime = Math.min(
-        1,
-        Math.max(0.05,video.duration / 2)
-      );
-
-      video.currentTime = captureTime;
-
+      video.currentTime = Math.min(1,Math.max(0.05,video.duration / 2));
     };
 
     video.onseeked = ()=>{
-
       if(finished) return;
-
       try{
-
         const canvas = document.createElement("canvas");
-
         canvas.width = video.videoWidth;
         canvas.height = video.videoHeight;
 
         if(!canvas.width || !canvas.height){
-
           fail("ভিডিওর Frame পাওয়া যায়নি।");
-
           return;
-
         }
 
         const context = canvas.getContext("2d");
-
-        context.drawImage(
-          video,
-          0,
-          0,
-          canvas.width,
-          canvas.height
-        );
+        context.drawImage(video,0,0,canvas.width,canvas.height);
 
         canvas.toBlob(blob=>{
-
           if(finished) return;
-
           if(!blob){
-
             fail("Thumbnail ছবি তৈরি করা যায়নি।");
-
             return;
-
           }
-
           finished = true;
           cleanup();
-
           resolve(blob);
-
         },"image/jpeg",0.85);
-
       }catch(error){
-
         fail("CORS বাধার কারণে Thumbnail তৈরি করা যায়নি। তোমার MP4 Hosting-এ CORS চালু করতে হবে।");
-
       }
-
     };
 
     try{
-
       video.src = url;
       video.load();
-
     }catch(error){
-
       fail("ভিডিও URL ব্যবহার করা যাচ্ছে না।");
-
     }
-
   });
-
 }
 
-
-// ======================================
 // SAVE THUMBNAIL TO SUPABASE STORAGE
-// ======================================
-
 async function saveThumbnail(blob){
-
-  const fileName =
-    "thumbnail-" +
-    Date.now() +
-    "-" +
-    Math.random().toString(36).slice(2) +
-    ".jpg";
+  const fileName = "thumbnail-" + Date.now() + "-" +
+    Math.random().toString(36).slice(2) + ".jpg";
 
   const {data,error} = await db.storage
     .from(THUMBNAIL_BUCKET)
@@ -374,27 +305,17 @@ async function saveThumbnail(blob){
       upsert:false
     });
 
-  if(error){
-
-    throw new Error("Thumbnail Storage Upload Failed: " + error.message);
-
-  }
+  if(error) throw new Error("Thumbnail Storage Upload Failed: " + error.message);
 
   const {data:publicData} = db.storage
     .from(THUMBNAIL_BUCKET)
     .getPublicUrl(data.path);
 
   return publicData.publicUrl;
-
 }
 
-
-// ======================================
 // LOAD PUBLIC VIDEOS
-// ======================================
-
 async function loadVideos(){
-
   const {data,error} = await db
     .from("videos")
     .select("*")
@@ -402,317 +323,162 @@ async function loadVideos(){
     .order("created_at",{ascending:false});
 
   if(error){
-
     document.getElementById("videoGrid").textContent =
       "ভিডিও লোড করা যায়নি: " + error.message;
-
     return;
-
   }
 
   videos = data || [];
-
   renderCategories();
   renderVideos();
-
 }
 
-
-// ======================================
 // CATEGORIES
-// ======================================
-
 function renderCategories(){
-
   const area = document.getElementById("categories");
-
   area.innerHTML = "";
 
-  const cats = [
-    "All",
-    ...new Set(videos.map(v=>v.category).filter(Boolean))
-  ];
+  const cats = ["All",...new Set(videos.map(v=>v.category).filter(Boolean))];
 
   cats.forEach(cat=>{
-
-    const btn = makeElement(
-      "button",
-      currentCategory === cat ? "active" : "",
-      cat
-    );
-
+    const btn = makeElement("button",currentCategory === cat ? "active" : "",cat);
     btn.onclick = ()=>{
-
       currentCategory = cat;
-
       renderCategories();
       renderVideos();
-
     };
-
     area.appendChild(btn);
-
   });
-
 }
 
-
-// ======================================
 // VIDEO CARD
-// ======================================
-
 function createVideoCard(video,adminMode=false){
-
   const card = makeElement("div","video-card");
-
   const img = document.createElement("img");
 
   img.src = safeImage(video.thumbnail_url);
   img.alt = video.title || "Video";
 
   img.onerror = ()=>{
-
     img.onerror = null;
-
     img.src = "https://placehold.co/600x350/20202b/ffffff?text=VideoHub";
-
   };
 
   const info = makeElement("div","video-info");
-
-  info.appendChild(
-    makeElement("h3","",video.title || "Untitled")
-  );
-
-  info.appendChild(
-    makeElement("p","",video.category || "General")
-  );
+  info.appendChild(makeElement("h3","",video.title || "Untitled"));
+  info.appendChild(makeElement("p","",video.category || "General"));
 
   if(adminMode){
-
-    info.appendChild(
-      makeElement(
-        "p",
-        "",
-        video.is_active ? "Status: Active" : "Status: Inactive"
-      )
-    );
+    info.appendChild(makeElement("p","",video.is_active ? "Status: Active" : "Status: Inactive"));
 
     const actions = makeElement("div","admin-actions");
-
     const edit = makeElement("button","edit-btn","Edit");
-
     edit.onclick = ()=>editVideo(video);
 
-    const status = makeElement(
-      "button",
-      "status-btn",
-      video.is_active ? "Deactivate" : "Activate"
-    );
-
+    const status = makeElement("button","status-btn",video.is_active ? "Deactivate" : "Activate");
     status.onclick = ()=>toggleVideo(video);
 
     const del = makeElement("button","delete-btn","Delete");
-
     del.onclick = ()=>deleteVideo(video);
 
     actions.append(edit,status,del);
-
     info.appendChild(actions);
-
   }else{
-
-    const play = makeElement(
-      "button",
-      "play-btn",
-      "▶ Watch Video"
-    );
-
+    const play = makeElement("button","play-btn","▶ Watch Video");
     play.onclick = ()=>playVideo(video);
-
     info.appendChild(play);
-
   }
 
   card.append(img,info);
-
   return card;
-
 }
 
-
-// ======================================
 // RENDER VIDEOS
-// ======================================
-
 function renderVideos(){
-
   const grid = document.getElementById("videoGrid");
-
   grid.innerHTML = "";
 
-  const search = document
-    .getElementById("searchInput")
-    .value.toLowerCase();
+  const search = document.getElementById("searchInput").value.toLowerCase();
 
   const filtered = videos.filter(v=>{
-
     const matchSearch =
       (v.title || "").toLowerCase().includes(search) ||
       (v.description || "").toLowerCase().includes(search);
 
-    const matchCategory =
-      currentCategory === "All" ||
-      v.category === currentCategory;
-
+    const matchCategory = currentCategory === "All" || v.category === currentCategory;
     return matchSearch && matchCategory;
-
   });
 
   if(!filtered.length){
-
-    grid.appendChild(
-      makeElement("p","empty","কোনো ভিডিও পাওয়া যায়নি")
-    );
-
+    grid.appendChild(makeElement("p","empty","কোনো ভিডিও পাওয়া যায়নি"));
     return;
-
   }
 
-  filtered.forEach(v=>{
-
-    grid.appendChild(createVideoCard(v));
-
-  });
-
+  filtered.forEach(v=>grid.appendChild(createVideoCard(v)));
 }
 
-
-// ======================================
 // YOUTUBE EMBED
-// ======================================
-
 function getYouTubeEmbed(url){
-
   try{
-
     const u = new URL(url);
-
     let id = "";
 
     if(u.hostname.includes("youtu.be")){
-
       id = u.pathname.slice(1);
-
     }else if(u.hostname.includes("youtube.com")){
-
       id = u.searchParams.get("v") || "";
-
-      if(u.pathname.includes("/embed/")){
-
-        id = u.pathname.split("/embed/")[1];
-
-      }
-
-      if(u.pathname.includes("/shorts/")){
-
-        id = u.pathname.split("/shorts/")[1];
-
-      }
-
+      if(u.pathname.includes("/embed/")) id = u.pathname.split("/embed/")[1];
+      if(u.pathname.includes("/shorts/")) id = u.pathname.split("/shorts/")[1];
     }
 
-    if(id){
-
-      return "https://www.youtube.com/embed/" +
-        encodeURIComponent(id);
-
-    }
-
+    if(id) return "https://www.youtube.com/embed/" + encodeURIComponent(id);
   }catch(e){}
-
   return null;
-
 }
 
-
-// ======================================
 // PLAY VIDEO
-// ======================================
-
 function playVideo(video){
-
-  document.getElementById("playerTitle").textContent =
-    video.title || "";
-
-  document.getElementById("playerDescription").textContent =
-    video.description || "";
+  document.getElementById("playerTitle").textContent = video.title || "";
+  document.getElementById("playerDescription").textContent = video.description || "";
 
   const content = document.getElementById("playerContent");
-
   content.innerHTML = "";
 
   const embed = getYouTubeEmbed(video.video_url || "");
 
   if(embed){
-
     const iframe = document.createElement("iframe");
-
     iframe.src = embed;
-
-    iframe.allow =
-      "accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share";
-
+    iframe.allow = "accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share";
     iframe.allowFullscreen = true;
-
     content.appendChild(iframe);
-
   }else{
-
     const videoElement = document.createElement("video");
-
     videoElement.src = video.video_url;
     videoElement.controls = true;
     videoElement.autoplay = true;
     videoElement.playsInline = true;
-
     content.appendChild(videoElement);
-
   }
 
   const ad = document.getElementById("adLink");
-
   if(video.ad_url){
-
     ad.href = video.ad_url;
     ad.style.display = "inline-block";
-
   }else{
-
     ad.style.display = "none";
-
   }
 
   document.getElementById("playerModal").style.display = "block";
-
 }
-
 
 function closePlayer(){
-
   document.getElementById("playerContent").innerHTML = "";
-
   closeModal("playerModal");
-
 }
 
-
-// ======================================
 // ADMIN VERIFICATION
-// ======================================
-
 async function verifyAdmin(user){
-
   const {data,error} = await db
     .from("admin_users")
     .select("user_id")
@@ -720,127 +486,67 @@ async function verifyAdmin(user){
     .maybeSingle();
 
   if(error){
-
     console.error(error);
-
     return false;
-
   }
-
   return !!data;
-
 }
 
+// ADMIN UI
+function showAdminPanel(){
+  isAdmin = true;
+  document.getElementById("publicSection").style.display = "none";
+  document.getElementById("adminPanel").style.display = "block";
+  document.querySelector(".search-area").style.display = "none";
+  document.querySelector(".admin-btn").textContent = "Admin Panel";
+}
 
-// ======================================
 // ADMIN LOGIN
-// ======================================
+document.getElementById("loginForm").addEventListener("submit",async e=>{
+  e.preventDefault();
 
-document.getElementById("loginForm").addEventListener(
-  "submit",
-  async e=>{
+  showMessage("loginMessage","লগইন হচ্ছে...");
 
-    e.preventDefault();
+  const email = document.getElementById("loginEmail").value.trim();
+  const password = document.getElementById("loginPassword").value;
 
-    showMessage("loginMessage","লগইন হচ্ছে...");
+  const {data,error} = await db.auth.signInWithPassword({email,password});
 
-    const email = document
-      .getElementById("loginEmail")
-      .value.trim();
-
-    const password = document
-      .getElementById("loginPassword")
-      .value;
-
-    const {data,error} = await db.auth.signInWithPassword({
-      email,
-      password
-    });
-
-    if(error){
-
-      showMessage(
-        "loginMessage",
-        "Login failed: " + error.message
-      );
-
-      return;
-
-    }
-
-    const allowed = await verifyAdmin(data.user);
-
-    if(!allowed){
-
-      await db.auth.signOut();
-
-      showMessage(
-        "loginMessage",
-        "এই অ্যাকাউন্ট Admin হিসেবে অনুমোদিত নয়।"
-      );
-
-      return;
-
-    }
-
-    isAdmin = true;
-
-    closeModal("loginModal");
-
-    document.getElementById("publicSection").style.display = "none";
-
-    document.getElementById("adminPanel").style.display = "block";
-
-    document.querySelector(".search-area").style.display = "none";
-
-    document.querySelector(".admin-btn").textContent = "Admin Panel";
-
-    await loadAdminVideos();
-
+  if(error){
+    showMessage("loginMessage","Login failed: " + error.message);
+    return;
   }
 
-);
+  const allowed = await verifyAdmin(data.user);
 
+  if(!allowed){
+    await db.auth.signOut();
+    showMessage("loginMessage","এই অ্যাকাউন্ট Admin হিসেবে অনুমোদিত নয়।");
+    return;
+  }
 
-// ======================================
+  showAdminPanel();
+  closeModal("loginModal");
+  await loadAdminVideos();
+});
+
 // CHECK EXISTING SESSION
-// ======================================
-
 async function checkExistingSession(){
-
   const {data} = await db.auth.getSession();
-
   if(!data.session) return;
 
   const allowed = await verifyAdmin(data.session.user);
 
   if(allowed){
-
-    isAdmin = true;
-
-    document.getElementById("publicSection").style.display = "none";
-
-    document.getElementById("adminPanel").style.display = "block";
-
-    document.querySelector(".search-area").style.display = "none";
-
+    showAdminPanel();
     await loadAdminVideos();
-
   }else{
-
     await db.auth.signOut();
-
   }
-
 }
 
-
-// ======================================
 // LOAD ADMIN VIDEOS
-// ======================================
-
 async function loadAdminVideos(){
-
   showMessage("adminMessage","ভিডিও লোড হচ্ছে...");
 
   const {data,error} = await db
@@ -849,382 +555,189 @@ async function loadAdminVideos(){
     .order("created_at",{ascending:false});
 
   if(error){
-
-    showMessage(
-      "adminMessage",
-      "Error: " + error.message
-    );
-
+    showMessage("adminMessage","Error: " + error.message);
     return;
-
   }
 
   adminVideos = data || [];
-
   const grid = document.getElementById("adminGrid");
-
   grid.innerHTML = "";
 
   if(!adminVideos.length){
-
-    grid.appendChild(
-      makeElement("p","empty","এখনো কোনো ভিডিও নেই")
-    );
-
+    grid.appendChild(makeElement("p","empty","এখনো কোনো ভিডিও নেই"));
   }else{
-
-    adminVideos.forEach(v=>{
-
-      grid.appendChild(createVideoCard(v,true));
-
-    });
-
+    adminVideos.forEach(v=>grid.appendChild(createVideoCard(v,true)));
   }
 
-  showMessage(
-    "adminMessage",
-    "মোট ভিডিও: " + adminVideos.length
-  );
-
+  showMessage("adminMessage","মোট ভিডিও: " + adminVideos.length);
 }
 
-
-// ======================================
 // NEW VIDEO
-// ======================================
-
 function newVideo(){
-
   document.getElementById("videoForm").reset();
-
   document.getElementById("editId").value = "";
-
   document.getElementById("videoActive").checked = true;
-
-  document.getElementById("formHeading").textContent =
-    "Add New Video";
-
+  document.getElementById("formHeading").textContent = "Add New Video";
   document.getElementById("saveVideoButton").disabled = false;
-
   showMessage("formMessage","");
-
   document.getElementById("videoModal").style.display = "block";
-
 }
 
-
-// ======================================
 // EDIT VIDEO
-// ======================================
-
 function editVideo(video){
-
   document.getElementById("editId").value = video.id;
-
-  document.getElementById("videoTitle").value =
-    video.title || "";
-
-  document.getElementById("videoDescription").value =
-    video.description || "";
-
-  document.getElementById("videoUrl").value =
-    video.video_url || "";
-
-  document.getElementById("thumbnailUrl").value =
-    video.thumbnail_url || "";
-
-  document.getElementById("videoCategory").value =
-    video.category || "";
-
-  document.getElementById("adUrl").value =
-    video.ad_url || "";
-
-  document.getElementById("videoActive").checked =
-    !!video.is_active;
-
-  document.getElementById("formHeading").textContent =
-    "Edit Video";
-
+  document.getElementById("videoTitle").value = video.title || "";
+  document.getElementById("videoDescription").value = video.description || "";
+  document.getElementById("videoUrl").value = video.video_url || "";
+  document.getElementById("thumbnailUrl").value = video.thumbnail_url || "";
+  document.getElementById("videoCategory").value = video.category || "";
+  document.getElementById("adUrl").value = video.ad_url || "";
+  document.getElementById("videoActive").checked = !!video.is_active;
+  document.getElementById("formHeading").textContent = "Edit Video";
   showMessage("formMessage","");
-
   document.getElementById("videoModal").style.display = "block";
-
 }
 
-
-// ======================================
 // SAVE VIDEO + AUTO THUMBNAIL
-// ======================================
+document.getElementById("videoForm").addEventListener("submit",async e=>{
+  e.preventDefault();
 
-document.getElementById("videoForm").addEventListener(
-  "submit",
-  async e=>{
-
-    e.preventDefault();
-
-    if(!isAdmin){
-
-      showMessage("formMessage","Admin login প্রয়োজন।");
-
-      return;
-
-    }
-
-    const saveButton =
-      document.getElementById("saveVideoButton");
-
-    if(saveButton.disabled) return;
-
-    saveButton.disabled = true;
-
-    const id =
-      document.getElementById("editId").value;
-
-    const videoUrl =
-      document.getElementById("videoUrl").value.trim();
-
-    let thumbnailUrl =
-      document.getElementById("thumbnailUrl").value.trim();
-
-    try{
-
-      if(!videoUrl){
-
-        throw new Error("MP4 Video URL দিতে হবে।");
-
-      }
-
-      if(!thumbnailUrl){
-
-        showMessage(
-          "formMessage",
-          "ভিডিও থেকে Thumbnail তৈরি হচ্ছে... অপেক্ষা করো।"
-        );
-
-        const thumbnailBlob =
-          await generateThumbnailFromUrl(videoUrl);
-
-        showMessage(
-          "formMessage",
-          "Thumbnail Supabase Storage-এ আপলোড হচ্ছে..."
-        );
-
-        thumbnailUrl =
-          await saveThumbnail(thumbnailBlob);
-
-      }
-
-      showMessage(
-        "formMessage",
-        "ভিডিওর তথ্য Database-এ সংরক্ষণ হচ্ছে..."
-      );
-
-      const videoData = {
-
-        title:document
-          .getElementById("videoTitle")
-          .value.trim(),
-
-        description:document
-          .getElementById("videoDescription")
-          .value.trim(),
-
-        video_url:videoUrl,
-
-        thumbnail_url:thumbnailUrl || null,
-
-        category:document
-          .getElementById("videoCategory")
-          .value.trim() || "General",
-
-        ad_url:document
-          .getElementById("adUrl")
-          .value.trim() || null,
-
-        is_active:document
-          .getElementById("videoActive")
-          .checked
-
-      };
-
-      let result;
-
-      if(id){
-
-        result = await db
-          .from("videos")
-          .update(videoData)
-          .eq("id",id);
-
-      }else{
-
-        result = await db
-          .from("videos")
-          .insert({
-            ...videoData,
-            views:0
-          });
-
-      }
-
-      if(result.error){
-
-        throw new Error(
-          "Database Error: " + result.error.message
-        );
-
-      }
-
-      closeModal("videoModal");
-
-      await loadAdminVideos();
-
-      await loadVideos();
-
-      alert(
-        "ভিডিও এবং Thumbnail সফলভাবে সংরক্ষণ হয়েছে!"
-      );
-
-    }catch(error){
-
-      console.error("Video Save Error:",error);
-
-      showMessage(
-        "formMessage",
-        "সমস্যা হয়েছে: " + error.message
-      );
-
-    }finally{
-
-      saveButton.disabled = false;
-
-    }
-
+  if(!isAdmin){
+    showMessage("formMessage","Admin login প্রয়োজন।");
+    return;
   }
 
-);
+  const saveButton = document.getElementById("saveVideoButton");
+  if(saveButton.disabled) return;
+  saveButton.disabled = true;
 
+  const id = document.getElementById("editId").value;
+  const videoUrl = document.getElementById("videoUrl").value.trim();
+  let thumbnailUrl = document.getElementById("thumbnailUrl").value.trim();
 
-// ======================================
+  try{
+    if(!videoUrl) throw new Error("MP4 Video URL দিতে হবে।");
+
+    if(!thumbnailUrl){
+      showMessage("formMessage","ভিডিও থেকে Thumbnail তৈরি হচ্ছে... অপেক্ষা করো।");
+      const thumbnailBlob = await generateThumbnailFromUrl(videoUrl);
+
+      showMessage("formMessage","Thumbnail Supabase Storage-এ আপলোড হচ্ছে...");
+      thumbnailUrl = await saveThumbnail(thumbnailBlob);
+    }
+
+    showMessage("formMessage","ভিডিওর তথ্য Database-এ সংরক্ষণ হচ্ছে...");
+
+    const videoData = {
+      title:document.getElementById("videoTitle").value.trim(),
+      description:document.getElementById("videoDescription").value.trim(),
+      video_url:videoUrl,
+      thumbnail_url:thumbnailUrl || null,
+      category:document.getElementById("videoCategory").value.trim() || "General",
+      ad_url:document.getElementById("adUrl").value.trim() || null,
+      is_active:document.getElementById("videoActive").checked
+    };
+
+    let result;
+
+    if(id){
+      result = await db.from("videos").update(videoData).eq("id",id);
+    }else{
+      result = await db.from("videos").insert({...videoData,views:0});
+    }
+
+    if(result.error) throw new Error("Database Error: " + result.error.message);
+
+    closeModal("videoModal");
+    await loadAdminVideos();
+    await loadVideos();
+    alert("ভিডিও এবং Thumbnail সফলভাবে সংরক্ষণ হয়েছে!");
+
+  }catch(error){
+    console.error("Video Save Error:",error);
+    showMessage("formMessage","সমস্যা হয়েছে: " + error.message);
+  }finally{
+    saveButton.disabled = false;
+  }
+});
+
 // TOGGLE VIDEO
-// ======================================
-
 async function toggleVideo(video){
-
   if(!isAdmin) return;
 
   const {error} = await db
     .from("videos")
-    .update({
-      is_active:!video.is_active
-    })
+    .update({is_active:!video.is_active})
     .eq("id",video.id);
 
   if(error){
-
     alert("Update failed: " + error.message);
-
     return;
-
   }
 
   await loadAdminVideos();
-
   await loadVideos();
-
 }
 
-
-// ======================================
 // DELETE VIDEO
-// ======================================
-
 async function deleteVideo(video){
-
   if(!isAdmin) return;
-
   if(!confirm("আপনি কি এই ভিডিওটি ডিলিট করতে চান?")) return;
 
-  const {error} = await db
-    .from("videos")
-    .delete()
-    .eq("id",video.id);
+  const {error} = await db.from("videos").delete().eq("id",video.id);
 
   if(error){
-
     alert("Delete failed: " + error.message);
-
     return;
-
   }
 
   await loadAdminVideos();
-
   await loadVideos();
-
 }
 
-
-// ======================================
 // LOGOUT
-// ======================================
-
 async function logout(){
-
   await db.auth.signOut();
-
   isAdmin = false;
 
   document.getElementById("adminPanel").style.display = "none";
-
   document.getElementById("publicSection").style.display = "block";
-
   document.querySelector(".search-area").style.display = "flex";
-
   document.querySelector(".admin-btn").textContent = "Admin Login";
 
   await loadVideos();
-
 }
 
-
-// ======================================
 // START WEBSITE
-// ======================================
-
 loadVideos();
-
 checkExistingSession();
-
 </script>
 
 <!-- ======================================
      MONETAG AD ZONES
+     Ads load only when URL does not contain ?admin=1
      ====================================== -->
-
-<!-- One Click Popunder: Zone 12407884 -->
 <script>
-(function(s){
-  s.dataset.zone='12407884';
-  s.src='https://al5sm.com/tag.min.js';
-})([document.documentElement, document.body].filter(Boolean).pop().appendChild(document.createElement('script')));
-</script>
+(function () {
+  const params = new URLSearchParams(window.location.search);
 
-<!-- In-Page Push: Zone 12407885 -->
-<script>
-(function(s){
-  s.dataset.zone='12407885';
-  s.src='https://nap5k.com/tag.min.js';
-})([document.documentElement, document.body].filter(Boolean).pop().appendChild(document.createElement('script')));
-</script>
+  if (params.get("admin") === "1") {
+    console.log("VideoHub Admin Mode: Monetag Ads Disabled");
+    return;
+  }
 
-<!-- Vignette: Zone 12407886 -->
-<script>
-(function(s){
-  s.dataset.zone='12407886';
-  s.src='https://n6wxm.com/vignette.min.js';
-})([document.documentElement, document.body].filter(Boolean).pop().appendChild(document.createElement('script')));
+  function addMonetagAd(zone, src) {
+    const script = document.createElement("script");
+    script.dataset.zone = zone;
+    script.src = src;
+    document.body.appendChild(script);
+  }
+
+  addMonetagAd("12407884", "https://al5sm.com/tag.min.js");
+  addMonetagAd("12407885", "https://nap5k.com/tag.min.js");
+  addMonetagAd("12407886", "https://n6wxm.com/vignette.min.js");
+})();
 </script>
 
 </body>
-  </html>
+</html>
